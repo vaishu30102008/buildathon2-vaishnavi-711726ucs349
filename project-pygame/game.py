@@ -1,107 +1,100 @@
-"""
-My Buildathon 2 project (Pygame)
-TODO: change this line to your game's name
-
-Run (terminal inside the project-pygame folder):
-    python game.py
-
-This boilerplate already works: a start screen, a player you move with the arrow keys,
-and a game-over screen. Fill in the TODOs to turn it into YOUR game.
-
-Game states:  "start"  ->  SPACE  ->  "playing"  ->  (your rule)  ->  "game_over"  ->  SPACE  ->  "playing"
-"""
-import random      # for random positions: random.randint(0, WIDTH - 40)
 
 import pygame
+import random
+import sys
 
-# ---------- Setup ----------
 pygame.init()
-WIDTH, HEIGHT = 800, 600
+
+WIDTH = 800
+HEIGHT = 400
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("My Game")          # TODO: your game's name
+pygame.display.set_caption("Monkey Jumping Game")
+
 clock = pygame.time.Clock()
 font = pygame.font.SysFont(None, 36)
-big_font = pygame.font.SysFont(None, 80)
 
-# Colours (R, G, B). TODO: choose your own
-BG = (24, 26, 38)
-WHITE = (255, 255, 255)
-PLAYER_COLOR = (80, 200, 255)
-GOLD = (255, 210, 0)
+# Colours
+SKY = (135, 206, 235)
+GREEN = (50, 160, 60)
+BROWN = (120, 75, 30)
 
-PLAYER_SPEED = 7
+# Monkey
+monkey = pygame.Rect(100, 290, 50, 50)
+velocity = 0
+gravity = 0.8
+jump_power = -15
 
+# Obstacle
+obstacle = pygame.Rect(800, 300, 35, 40)
+obstacle_speed = 6
 
-def reset_game():
-    """Set every game variable back to its starting value (start and restart)."""
-    global player, score
-    player = pygame.Rect(WIDTH // 2 - 25, HEIGHT - 80, 50, 50)
-    score = 0
-    # TODO: reset your own variables here too (list of enemies, lives, timer...)
-    # Remember to add their names to the "global" line above.
+# Banana
+banana = pygame.Rect(600, 220, 25, 25)
 
+score = 0
+game_over = False
 
-def draw_text(text, the_font, color, center_y):
-    """Draw text centred horizontally at height center_y."""
-    surface = the_font.render(text, True, color)
-    screen.blit(surface, surface.get_rect(center=(WIDTH // 2, center_y)))
-
-
-reset_game()
-state = "start"
-running = True
-
-# ---------- Game loop ----------
-while running:
-    # ===== 1. EVENTS =====
+while True:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
-            running = False
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-            if state in ("start", "game_over"):
-                reset_game()
-                state = "playing"
-        # TEMPORARY: press Q to test the game-over screen. Remove it when you add your own rule.
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_q and state == "playing":
-            state = "game_over"
+            pygame.quit()
+            sys.exit()
 
-    # ===== 2. UPDATE =====
-    if state == "playing":
-        keys = pygame.key.get_pressed()
-        if keys[pygame.K_LEFT]:
-            player.x -= PLAYER_SPEED
-        if keys[pygame.K_RIGHT]:
-            player.x += PLAYER_SPEED
-        if keys[pygame.K_UP]:
-            player.y -= PLAYER_SPEED
-        if keys[pygame.K_DOWN]:
-            player.y += PLAYER_SPEED
-        player.clamp_ip(screen.get_rect())      # stay inside the window
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_SPACE and monkey.bottom >= 340 and not game_over:
+                velocity = jump_power
 
-        # TODO: move your objects (falling items, enemies, bullets...)
-        # TODO: check collisions with player.colliderect(other_rect)
-        # TODO: change the score:  score += 1
-        # TODO: your game-over rule, e.g.  if lives == 0: state = "game_over"
+            if event.key == pygame.K_r and game_over:
+                monkey.y = 290
+                obstacle.x = 800
+                banana.x = 600
+                velocity = 0
+                score = 0
+                game_over = False
 
-    # ===== 3. DRAW =====
-    screen.fill(BG)
+    if not game_over:
+        velocity += gravity
+        monkey.y += velocity
 
-    if state == "start":
-        draw_text("MY GAME", big_font, GOLD, 230)              # TODO: your game's name
-        draw_text("Arrow keys to move", font, WHITE, 320)      # TODO: your instructions
-        draw_text("Press SPACE to start", font, WHITE, 370)
+        if monkey.bottom >= 340:
+            monkey.bottom = 340
+            velocity = 0
 
-    elif state == "playing":
-        pygame.draw.rect(screen, PLAYER_COLOR, player, border_radius=8)
-        # TODO: draw your objects here
-        screen.blit(font.render(f"Score: {score}", True, WHITE), (10, 10))
+        obstacle.x -= obstacle_speed
+        banana.x -= obstacle_speed
 
-    else:  # game_over
-        draw_text("GAME OVER", big_font, (255, 90, 90), 230)
-        draw_text(f"Score: {score}", font, WHITE, 320)
-        draw_text("Press SPACE to play again", font, WHITE, 370)
+        if obstacle.right < 0:
+            obstacle.left = WIDTH
+            score += 1
 
-    pygame.display.flip()
+        if banana.right < 0:
+            banana.left = WIDTH + random.randint(100, 300)
+
+        if monkey.colliderect(obstacle):
+            game_over = True
+
+        if monkey.colliderect(banana):
+            score += 5
+            banana.left = WIDTH + random.randint(200, 400)
+
+    # Drawing
+    screen.fill(SKY)
+
+    pygame.draw.rect(screen, GREEN, (0, 340, WIDTH, 60))
+
+    pygame.draw.rect(screen, BROWN, monkey)
+    monkey_text = font.render("🐵", True, (0, 0, 0))
+    screen.blit(monkey_text, (monkey.x, monkey.y))
+
+    pygame.draw.rect(screen, GREEN, obstacle)
+    pygame.draw.rect(screen, (255, 220, 0), banana)
+
+    score_text = font.render(f"Score: {score}", True, (0, 0, 0))
+    screen.blit(score_text, (20, 20))
+
+    if game_over:
+        text = font.render("GAME OVER! Press R to Restart", True, (200, 0, 0))
+        screen.blit(text, (180, 180))
+
+    pygame.display.update()
     clock.tick(60)
-
-pygame.quit()
